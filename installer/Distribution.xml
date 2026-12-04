@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>HP LaserJet CP1025 Driver for macOS</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="LICENSE.txt" mime-type="text/plain"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+    <allowed-os-versions>
+        <os-version min="@MIN_MACOS@"/>
+    </allowed-os-versions>
+
+    <choices-outline>
+        <line choice="driver"/>
+        <line choice="app"/>
+    </choices-outline>
+
+    <choice id="driver" title="Printer driver"
+            description="foo2zjs-based driver for the HP LaserJet CP1025 / CP1025nw (USB). Adds a print queue for any connected CP1025."
+            enabled="false" selected="true">
+        <pkg-ref id="@ID@.driver"/>
+    </choice>
+    <choice id="app" title="Printer Status (menu bar app)"
+            description="Shows connection, print jobs and toner levels in the menu bar."
+            selected="true">
+        <pkg-ref id="@ID@.app"/>
+    </choice>
+
+    <pkg-ref id="@ID@.driver" version="@VERSION@" onConclusion="none">driver.pkg</pkg-ref>
+    <pkg-ref id="@ID@.app" version="@VERSION@" onConclusion="none">app.pkg</pkg-ref>
+</installer-gui-script>

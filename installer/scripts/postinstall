@@ -1,0 +1,52 @@
+#!/bin/bash
+# Runs as root after the driver payload is installed.
+# Adds (or updates) a print queue for every HP LaserJet CP1025 connected by USB.
+PPD=/Library/Printers/PPDs/Contents/Resources/HP-LaserJet-CP1025-foo2zjs.ppd
+BASE=HP_LaserJet_CP1025_native
+LOG() { echo "cp1025-driver: $*"; logger -t cp1025-driver "$*"; }
+
+chown -R root:wheel /Library/Printers/foo2zjs
+chmod 755 /Library/Printers/foo2zjs /Library/Printers/foo2zjs/foo2zjs /Library/Printers/foo2zjs/rastertozjs
+
+# Queues that already point at a CP1025 and already use this driver: refresh their PPD.
+updated=0
+while read -r _ _ name uri; do
+    name="${name%:}"
+    [[ "$uri" == *LaserJet%20CP1025* ]] || continue
+    if grep -q foo2zjs "/etc/cups/ppd/$name.ppd" 2>/dev/null; then
+        lpadmin -p "$name" -P "$PPD" && LOG "updated queue $name" && updated=1
+    fi
+done < <(lpstat -v 2>/dev/null)
+
+# Connected printers without a foo2zjs queue: add one.
+n=0
+while read -r _ uri; do
+    [[ "$uri" == *LaserJet%20CP1025* ]] || continue
+    # Skip if a queue for this exact device already uses this driver.
+    have=0
+    for q in $(lpstat -v 2>/dev/null | awk -v u="$uri" '$4 == u { sub(":$", "", $3); print $3 }'); do
+        grep -q foo2zjs "/etc/cups/ppd/$q.ppd" 2>/dev/null && have=1
+    done
+    [ $have -eq 1 ] && continue
+    name=$BASE; [ $n -gt 0 ] && name="${BASE}_$n"
+    while lpstat -p "$name" >/dev/null 2>&1; do n=$((n+1)); name="${BASE}_$n"; done
+    lpadmin -p "$name" -E -v "$uri" -P "$PPD" -D "HP LaserJet CP1025" \
+            -o printer-error-policy=abort-job -o printer-is-shared=false \
+        && cupsenable "$name" && cupsaccept "$name" && LOG "added queue $name ($uri)"
+    # Make it the default if the Mac has no default printer yet.
+    lpstat -d 2>/dev/null | grep -q "system default destination" || lpadmin -d "$name"
+    n=$((n+1))
+done < <(lpinfo --include-schemes usb -v 2>/dev/null)
+
+if [ $n -eq 0 ] && [ $updated -eq 0 ]; then
+    LOG "no CP1025 connected; add it later in System Settings > Printers & Scanners"
+fi
+
+# Start Printer Status for the logged-in user (if the app was installed).
+APP="/Applications/Printer Status.app"
+user=$(stat -f %Su /dev/console)
+if [ -d "$APP" ] && [ -n "$user" ] && [ "$user" != root ]; then
+    uid=$(id -u "$user")
+    launchctl asuser "$uid" sudo -u "$user" open -g "$APP" >/dev/null 2>&1 || true
+fi
+exit 0
