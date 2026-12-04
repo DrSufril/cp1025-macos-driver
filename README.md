@@ -16,9 +16,7 @@ engine plus a small adapter for the macOS printing system.
 1. Download **`CP1025-macOS-Driver-<version>.pkg`** from the
    [Releases](../../releases/latest) page.
 2. Connect the printer by **USB** and switch it on.
-3. Open the `.pkg`. The installer isn't notarized by Apple, so macOS will block it the first time:
-   - open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to
-     the message about the installer. Then open it again.
+3. Open the `.pkg`. It's signed with a Developer ID and notarized by Apple, so it opens normally.
 4. Follow the installer. It adds a printer named **HP LaserJet CP1025** for every connected CP1025.
 
 If the printer wasn't connected during install, connect it later and add it in
@@ -86,6 +84,26 @@ Requires the Xcode Command Line Tools (`xcode-select --install`).
 ./build.sh                  # -> dist/CP1025-macOS-Driver-1.0.0.pkg
 VERSION=1.0.1 ./build.sh    # set a different version
 ```
+
+### Signing and notarization
+
+Without signing settings, `build.sh` produces an ad-hoc signed build with an unsigned installer.
+To sign with Developer ID and notarize, save a `notarytool` login once:
+
+```sh
+xcrun notarytool store-credentials <profile> --apple-id <apple-id> --team-id <TEAMID>
+```
+
+Then build with your identities:
+
+```sh
+APP_SIGN="Developer ID Application: Your Name (TEAMID)" \
+PKG_SIGN="Developer ID Installer: Your Name (TEAMID)" \
+NOTARY_PROFILE=<profile> VERSION=1.0.1 ./build.sh
+```
+
+The script signs every binary with the hardened runtime, signs the installer, submits it to Apple,
+staples the notarization ticket, and checks it with `spctl`.
 
 ## Credits and license
 
